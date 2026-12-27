@@ -39,6 +39,16 @@ test('the menu closes on an outside tap and on Escape', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('the menu closes when Back changes the screen', async ({ page }) => {
+  await page.goto('/#work');
+  await page.goto('/#about');
+  await page.locator('#os-menu-toggle').tap();
+  await expect(page.locator('#os-dock')).toBeVisible();
+  await page.goBack();
+  await expectScreen(page, 'work');
+  await expect(page.locator('#os-dock')).toBeHidden();
+});
+
 test('the avatar stays in the status bar and only speaks when tapped', async ({ page }) => {
   await page.goto('/#work');
   await expectScreen(page, 'work');
