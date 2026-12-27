@@ -9,6 +9,8 @@ npm install
 npm run dev       # start the local dev server
 npm run build     # production build -> dist/
 npm run preview   # serve the production build locally
+npm run check     # type-check
+npm test          # browser tests (first time: npx playwright install chromium webkit)
 ```
 
 Requires Node >= 22.12.
@@ -33,4 +35,4 @@ Requires Node >= 22.12.
 
 ## Deployment
 
-Pushing to `master` triggers `.github/workflows/deploy.yml`, which builds the site with `withastro/action` and deploys it to GitHub Pages.
+Pushing to `master` triggers `.github/workflows/deploy.yml`, which builds the site with `withastro/action`, runs the tests, and deploys to GitHub Pages only if both pass. Pull requests run the same tests via `.github/workflows/test.yml`.
