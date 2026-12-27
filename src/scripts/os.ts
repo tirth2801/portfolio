@@ -5,9 +5,10 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // --- Screen switching -------------------------------------------------
 
 const screens = document.querySelectorAll<HTMLElement>('[data-screen]');
-const dockButtons = document.querySelectorAll<HTMLButtonElement>('.os-dock-btn');
+const dockButtons = document.querySelectorAll<HTMLAnchorElement>('.os-dock-btn');
 const companionBubble = document.getElementById('companion-bubble');
 const companionBubbleText = document.getElementById('companion-bubble-text');
+const siteTitle = document.title;
 let activeScreen = 'home';
 let quipIndex = -1;
 
@@ -27,12 +28,27 @@ function hideCompanionBubble() {
   companionBubble?.classList.remove('is-visible');
 }
 
+// Below the layout breakpoint the bubble would drop over the page content, so
+// there it only opens when the visitor taps the avatar.
+const isCompact = matchMedia('(max-width: 899px)');
+
 function setCompanionMessage(durationMs = COMPANION_INTERACT_MS) {
   if (!companionBubbleText) return;
   companionBubbleText.textContent =
     quipIndex >= 0 ? companionQuips[quipIndex % companionQuips.length] : (companionMessages[activeScreen] ?? '');
-  showCompanionBubble(durationMs);
+  if (durationMs === COMPANION_PEEK_MS && isCompact.matches) hideCompanionBubble();
+  else showCompanionBubble(durationMs);
 }
+
+const SCREEN_TITLES: Record<string, string> = {
+  home: 'Home',
+  about: 'About',
+  skills: 'Skills',
+  projects: 'Projects',
+  work: 'Work',
+  education: 'School',
+  contact: 'Contact',
+};
 
 function goToScreen(id: string) {
   if (id === activeScreen) return;
@@ -45,29 +61,39 @@ function goToScreen(id: string) {
   dockButtons.forEach((btn) => {
     btn.setAttribute('aria-current', String(btn.dataset.screenTarget === id));
   });
+  document.title = id === 'home' ? siteTitle : `${SCREEN_TITLES[id]} · ${siteTitle}`;
   document.querySelector('.os-viewport')?.scrollTo(0, 0);
   setCompanionMessage(COMPANION_PEEK_MS);
-
-  const dock = document.getElementById('os-dock');
-  const menuToggle = document.getElementById('os-menu-toggle');
-  dock?.classList.remove('is-open');
-  menuToggle?.setAttribute('aria-expanded', 'false');
 }
 
-document.querySelectorAll<HTMLElement>('[data-screen-target]').forEach((el) => {
-  el.addEventListener('click', () => {
-    const target = el.dataset.screenTarget;
-    if (target) goToScreen(target);
-  });
-});
+// The URL hash is the source of truth for the active screen: navigation is plain
+// `<a href="#work">` links, so Back, refresh and shared links work natively.
+function syncScreenToHash() {
+  const id = location.hash.slice(1);
+  goToScreen(Object.hasOwn(SCREEN_TITLES, id) ? id : 'home');
+}
+
+window.addEventListener('hashchange', syncScreenToHash);
 
 // --- Mobile dock toggle -------------------------------------------------
 
 const menuToggle = document.getElementById('os-menu-toggle');
 const dock = document.getElementById('os-dock');
-menuToggle?.addEventListener('click', () => {
-  const isOpen = dock?.classList.toggle('is-open');
-  menuToggle.setAttribute('aria-expanded', String(Boolean(isOpen)));
+
+function setMenuOpen(open: boolean) {
+  dock?.classList.toggle('is-open', open);
+  menuToggle?.setAttribute('aria-expanded', String(open));
+}
+
+menuToggle?.addEventListener('click', () => setMenuOpen(!dock?.classList.contains('is-open')));
+document.getElementById('os-dock-backdrop')?.addEventListener('click', () => setMenuOpen(false));
+// Close on the link itself, not on screen change: tapping the current screen fires no hashchange.
+dockButtons.forEach((btn) => btn.addEventListener('click', () => setMenuOpen(false)));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && dock?.classList.contains('is-open')) {
+    setMenuOpen(false);
+    menuToggle?.focus();
+  }
 });
 
 // --- Boot sequence -------------------------------------------------
@@ -191,4 +217,5 @@ companionAvatar?.addEventListener('blur', () => {
 });
 companionBubbleClose?.addEventListener('click', hideCompanionBubble);
 
+syncScreenToHash();
 setCompanionMessage(COMPANION_PEEK_MS);

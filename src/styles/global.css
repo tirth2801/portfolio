@@ -6,8 +6,8 @@
   --bg-chrome-soft: rgba(9, 14, 26, 0.55);
   --text: #e8f1f8;
   --text-muted: #8aa0b8;
-  --text-dim: #5a708a;
-  --text-faint: #3d4f66;
+  --text-dim: #7f96b0;
+  --text-faint: #7389a4;
   --cyan: #5ee6ff;
   --cyan-soft: rgba(94, 230, 255, 0.14);
   --pink: #ff7ec0;
@@ -254,7 +254,13 @@ a:hover {
   background: var(--bg-chrome-soft);
   backdrop-filter: blur(14px);
   border-right: 1px solid var(--border-soft);
+  overflow-x: hidden;
+  overflow-y: auto;
   z-index: 20;
+}
+
+.os-dock-backdrop {
+  display: none;
 }
 
 .os-dock-label {
@@ -267,6 +273,7 @@ a:hover {
 .os-dock-btn {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 12px;
   width: 100%;
   padding: 11px 12px;
@@ -972,12 +979,14 @@ a:hover {
   opacity: 0;
   transform: translateY(8px) scale(0.96);
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  visibility: hidden;
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
 }
 
 .companion-bubble.is-visible {
   opacity: 1;
   transform: translateY(0) scale(1);
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -1126,20 +1135,40 @@ a:hover {
 /* Mobile */
 
 @media (max-width: 899px) {
+  :root {
+    --statusbar-height: 52px; /* room for 44px touch targets */
+  }
+
   .os-menu-toggle {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   .os-dock {
     display: none;
+    background: #090e1a;
     width: min(260px, 80vw);
     box-shadow: 20px 0 40px rgba(0, 0, 0, 0.4);
   }
 
   .os-dock.is-open {
     display: flex;
+  }
+
+  .os-dock.is-open + .os-dock-backdrop {
+    display: block;
+    position: absolute;
+    inset: var(--statusbar-height) 0 0;
+    background: rgba(4, 7, 13, 0.6);
+    z-index: 19;
+  }
+
+  .os-dock-btn {
+    min-height: 44px;
   }
 
   .os-viewport {
@@ -1166,12 +1195,72 @@ a:hover {
     flex-direction: column;
   }
 
+  /* The companion sits in the status bar so it never covers page content;
+     its bubble drops down from there on tap. */
+  .companion {
+    top: 4px;
+    right: 8px;
+    bottom: auto;
+    flex-direction: column-reverse;
+  }
+
+  .companion-avatar {
+    width: 44px;
+    height: 44px;
+    padding: 4px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .companion-avatar img {
+    border: 1px solid rgba(94, 230, 255, 0.5);
+    border-radius: 50%;
+  }
+
   .companion-bubble {
     max-width: 70vw;
+    padding-right: 44px;
+    border-radius: 12px 3px 12px 12px;
+  }
+
+  .companion-bubble-close {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
   }
 
   .os-statusbar {
-    padding: 0 12px;
+    padding: 0 60px 0 4px;
+  }
+
+  .home-typeline {
+    height: auto;
+    min-height: 56px; /* two lines, so the buttons don't jump as roles wrap */
+  }
+
+  .avatar-frame {
+    max-width: 320px;
+  }
+
+  .about-links a,
+  .contact-links a,
+  .project-card-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .os-dock-label,
+  .os-dock-footer,
+  .stat-label,
+  .project-card-tag,
+  .project-card-links,
+  .past-role-dates,
+  .boot-skip {
+    font-size: 12px;
   }
 
   .os-statusbar-left {

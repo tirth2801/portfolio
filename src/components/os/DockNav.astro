@@ -10,19 +10,20 @@ const items = [
 ];
 ---
 
-<div class="os-dock mono" id="os-dock">
+<nav class="os-dock mono" id="os-dock" aria-label="Main">
   <div class="os-dock-label">// NAVIGATE</div>
   {items.map((item, i) => (
-    <button
+    <a
       class="os-dock-btn"
-      type="button"
+      href={`#${item.id}`}
       data-screen-target={item.id}
       aria-current={i === 0 ? 'true' : 'false'}
     >
       <span class="os-dock-glyph" aria-hidden="true">{item.glyph}</span>
       <span>{item.label}</span>
-    </button>
+    </a>
   ))}
   <div class="os-dock-spacer"></div>
   <div class="os-dock-footer">↑↑↓↓←→←→BA<br />© TIRTH SHROFF 2026</div>
-</div>
+</nav>
+<div class="os-dock-backdrop" id="os-dock-backdrop"></div>
