@@ -8,14 +8,18 @@ This is an Astro-based personal portfolio website for Tirth Shroff, deployed to 
 
 ## Development
 
-- `npm install` — install dependencies. Runtime: `astro` plus two self-hosted font packages (`@fontsource-variable/space-grotesk`, `@fontsource-variable/jetbrains-mono`). Dev-only: `typescript`, `@astrojs/check`, `@types/node`, `@playwright/mcp`.
+- `npm install` — install dependencies. Runtime: `astro` plus two self-hosted font packages (`@fontsource-variable/space-grotesk`, `@fontsource-variable/jetbrains-mono`). Dev-only: `@playwright/test`, `typescript`, `@astrojs/check`, `@types/node`, `@playwright/mcp`.
 - `npm run dev` — start the local dev server.
 - `npm run build` — produce the production build in `dist/`.
 - `npm run preview` — serve the production build locally to sanity-check before pushing.
+- `npm run check` — type-check with `astro check`.
+- `npm test` — Playwright tests in `tests/`. They build the site and run against that production build at three sizes: `desktop` and `android` (Chromium) and `iphone` (WebKit). Run one with `npm test -- --project desktop`. `phone.spec.ts` and `desktop.spec.ts` only run at their own sizes.
+
+`@playwright/test` is pinned to an exact version because each version needs its own browser build. After bumping it, run `npx playwright install chromium webkit`. Import `test` from `tests/fixtures.ts`, not from `@playwright/test`: the fixture blocks outside requests, so test runs never count as visits in the analytics.
 
 Node `>=22.12.0` is required (`engines` in `package.json`).
 
-Pushing to `master` triggers `.github/workflows/deploy.yml`, which builds via `withastro/action@v3` and deploys with `actions/deploy-pages@v4` (Actions-based deploy, not the legacy branch-based build).
+Pushing to `master` triggers `.github/workflows/deploy.yml`, which builds via `withastro/action@v3` and deploys with `actions/deploy-pages@v4` (Actions-based deploy, not the legacy branch-based build). The deploy waits for `.github/workflows/test.yml` (type check plus tests), which also runs on every pull request.
 
 ## Analytics
 

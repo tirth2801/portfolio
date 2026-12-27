@@ -1245,6 +1245,7 @@ a:hover {
     max-width: 320px;
   }
 
+  .btn,
   .about-links a,
   .contact-links a,
   .project-card-links a {
