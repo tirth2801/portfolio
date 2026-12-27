@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is an Astro-based personal portfolio website for Tirth Shroff, deployed to GitHub Pages via GitHub Actions and served from the custom domain `tirthshroff.com`. It's a single page (`/`) presented as a fake retro-futurist operating system ("TIRTH.OS"): a status bar, a dock that swaps between seven full-screen "screens", a companion widget, and a boot overlay. There is no client-side framework runtime — Astro ships static HTML/CSS plus one TypeScript entry point (`src/scripts/os.ts`) that drives every interaction.
+This is an Astro-based personal portfolio website for Tirth Shroff, deployed to GitHub Pages via GitHub Actions and served from the custom domain `tirthshroff.com`. It's a single page (`/`) presented as a fake retro-futurist operating system ("TIRTH.OS"): a status bar, a dock that swaps between seven full-screen "screens", a companion widget, and a boot overlay. There is no client-side framework runtime — Astro ships static HTML/CSS plus two small TypeScript modules: `src/scripts/os.ts` for the shell and `src/scripts/contact.ts` for the contact form.
 
 ## Development
 
@@ -31,11 +31,20 @@ Consequences worth knowing:
 - Because measurement is client-side JS, ad blockers hide some share of visits.
 - Turning on the orange cloud would fix both, but GitHub Pages certificate renewal needs care behind the proxy (use SSL/TLS mode Full (strict)). The manual beacon keeps working either way.
 
+## Contact form
+
+**EMAIL ME** on the Contact screen opens `ContactDialog.astro`, driven by `src/scripts/contact.ts`. It posts to a separate Cloudflare Worker, `workers/contact/` (live at `api.tirthshroff.com/contact`), which emails Tirth from `hello@tirthshroff.com`.
+
+- **The destination address must never appear in this public repo**, or in any Worker response or log. It lives only in the Worker's `CONTACT_TO` secret, and `tests/worker.spec.ts` checks that failures don't leak it.
+- The Worker is **not** deployed by GitHub Actions. After changing `workers/contact/src/index.ts`, run `npx wrangler deploy` in `workers/contact/`. Secrets (`CONTACT_TO`, `TURNSTILE_SECRET`) are kept across deploys; set them with `npx wrangler secret put`.
+- Spam protection is Cloudflare Turnstile (checked by the Worker) plus three attempts a minute per visitor. The Turnstile widget only accepts `tirthshroff.com`, and the Worker only accepts that origin, so real sending can't be tried from localhost.
+- `CONTACT_TO` must stay a verified destination address in Cloudflare Email Routing; sending to it is free only because of that.
+
 ## Architecture
 
-- `src/pages/index.astro` — composes the OS shell: `StatusBar`, `DockNav`, the seven screens from `src/components/os/screens/` (`Home`, `About`, `Skills`, `Projects`, `Work`, `Education`, `Contact`), then `CompanionWidget`, `GlitchOverlay`, and `BootOverlay` — all wrapped in `src/layouts/BaseLayout.astro`.
+- `src/pages/index.astro` — composes the OS shell: `StatusBar`, `DockNav`, the seven screens from `src/components/os/screens/` (`Home`, `About`, `Skills`, `Projects`, `Work`, `Education`, `Contact`), then `CompanionWidget`, `ContactDialog`, `GlitchOverlay`, and `BootOverlay` — all wrapped in `src/layouts/BaseLayout.astro`.
 - `src/layouts/BaseLayout.astro` — handles `<head>` (meta description, Open Graph/Twitter tags, favicon, apple-touch-icon) and imports `global.css` plus the two font packages. Fonts are **self-hosted through npm**; there are no Google Fonts or Font Awesome CDN links, and no Bootstrap, jQuery, or Popper. It also carries the Cloudflare Web Analytics beacon, gated behind `import.meta.env.PROD` so local dev doesn't report pageviews.
-- `src/scripts/os.ts` — all client-side behavior in one module, imported once from `BaseLayout`: hash-driven screen switching (dock items and in-page buttons are plain `<a href="#work">` links, and a `hashchange` listener shows the matching screen, so Back, refresh and shared links work), the typed-role rotator, the boot sequence, companion messages/quips, and a Konami-code easter egg. Checks `prefers-reduced-motion` up front and degrades accordingly.
+- `src/scripts/os.ts` — all client-side behavior except the contact form (`contact.ts`) in one module, imported once from `BaseLayout`: hash-driven screen switching (dock items and in-page buttons are plain `<a href="#work">` links, and a `hashchange` listener shows the matching screen, so Back, refresh and shared links work), the typed-role rotator, the boot sequence, companion messages/quips, and a Konami-code easter egg. Checks `prefers-reduced-motion` up front and degrades accordingly.
 - `src/content.config.ts` — two content collections backed by markdown, using Astro's `glob` loader:
   - `projects` (`src/content/projects/*.md`) — required: `title`, `repoUrl`, `order`. Optional: `liveUrl`, `image`, `stack` (string array), `summary`. Plus `featured` (boolean, defaults to `false`).
   - `work` (`src/content/work/*.md`) — required: `company`, `role`, `dates`, `order`. Optional: `image`. Plus `tier` (`'primary' | 'compact' | 'hidden'`, defaults to `'compact'`).

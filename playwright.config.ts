@@ -17,8 +17,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /phone\.spec/ },
-    { name: 'android', use: { ...devices['Pixel 7'] }, testIgnore: /desktop\.spec/ },
-    { name: 'iphone', use: { ...devices['iPhone 15'] }, testIgnore: /desktop\.spec/ },
+    { name: 'android', use: { ...devices['Pixel 7'] }, testIgnore: /(desktop|worker)\.spec/ },
+    { name: 'iphone', use: { ...devices['iPhone 15'] }, testIgnore: /(desktop|worker)\.spec/ },
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT}`,

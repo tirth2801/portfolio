@@ -1,0 +1,13 @@
+{
+  // Deployed separately from the site. See "Contact form" in CLAUDE.md.
+  // Secrets (never committed): CONTACT_TO, TURNSTILE_SECRET.
+  "name": "contact-form",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "api.tirthshroff.com", "custom_domain": true }],
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["hello@tirthshroff.com"] }],
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }],
+  "observability": { "enabled": true }
+}
