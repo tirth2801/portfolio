@@ -63,6 +63,7 @@ function goToScreen(id: string) {
   });
   document.title = id === 'home' ? siteTitle : `${SCREEN_TITLES[id]} · ${siteTitle}`;
   document.querySelector('.os-viewport')?.scrollTo(0, 0);
+  setMenuOpen(false); // Back/Forward can change the screen while the menu is open
   setCompanionMessage(COMPANION_PEEK_MS);
 }
 
