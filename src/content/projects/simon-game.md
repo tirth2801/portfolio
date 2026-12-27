@@ -5,10 +5,10 @@ liveUrl: https://tirth2801.github.io/play-the-simon-game/
 image: simon.jpg
 order: 5
 featured: true
-stack: [JS, jQuery]
-summary: The classic memory game rebuilt with fundamental data structures and a faithful vintage design.
+stack: [React, TypeScript]
+summary: The classic memory game, rebuilt with playback that speeds up as you climb, keyboard and touch controls, and light and dark themes.
 ---
 
-- Modelled a "Kids Favorite" game using fundamental data structures.
-- Took care of the commands and user prompts with Javascript and jQuery.
-- Maintained a vintage Simon game design while structuring the user interface with HTML/CSS and Bootstrap.
+- Rebuilt in December 2026 with Vite, React, TypeScript, and Tailwind. The 2020 original used jQuery and Bootstrap.
+- The game rules are a pure reducer, covered by Vitest tests.
+- Saves the best score, mute setting, and theme in the browser.
