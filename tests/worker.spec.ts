@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { isEmail } from '../src/scripts/email';
 import worker, { type Env } from '../workers/contact/src/index';
 
 const OWNER = 'owner@inbox.example';
@@ -92,4 +93,18 @@ test('never reveals the owner address, even when sending fails', async () => {
   } finally {
     console.error = realError;
   }
+});
+
+const VALID = ['jordan@example.com', 'a@b.co', 'first.last+tag@mail.example.co.uk', "o'neil@example.ie", 'jo@münchen.de', 'jo@example.xn--p1ai'];
+const INVALID = [
+  'jordan', 'jordan@', '@example.com', 'jordan@gmail', 'jordan@gmail.', 'jordan@gmail.c', 'jordan@.com',
+  'jordan@gmail..com', 'jordan@-gmail.com', 'jordan@gmail,com', 'jor dan@gmail.com', 'a@b@c.com', '.a@b.co',
+  'a..b@c.co', 'a.@b.co', 'a@1.2.3.4', 'a\u202e@b.co', '"a"@b.co', `${'a'.repeat(65)}@b.co`,
+];
+
+test('the page check catches malformed addresses, and the Worker takes all it accepts', async () => {
+  expect(VALID.filter((a) => !isEmail(a))).toEqual([]);
+  expect(INVALID.filter(isEmail)).toEqual([]);
+  const { post } = setup();
+  for (const email of VALID) expect((await post({ message: 'Hi', email, token: 't' })).status, email).toBe(200);
 });

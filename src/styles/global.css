@@ -1084,6 +1084,18 @@ a:hover {
   color: var(--text-muted);
 }
 
+.contact-hint-error {
+  color: #ffc2e0;
+}
+
+.contact-field [aria-invalid='true'] {
+  border-color: var(--pink);
+}
+
+.contact-field [aria-invalid='true']:focus-visible {
+  outline-color: var(--pink);
+}
+
 .contact-email-add,
 .contact-email-remove {
   min-height: 44px;

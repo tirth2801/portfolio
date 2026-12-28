@@ -56,7 +56,7 @@ test('the email field opens from its button, is checked, and is sent', async ({ 
 
   await email.fill('jordan@');
   await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
-  await expect(page.getByRole('alert')).toContainText("doesn't look right");
+  await expect(page.getByRole('alert')).toContainText("valid email");
   expect(received).toEqual([]);
 
   await email.fill('jordan@example.com');
@@ -226,4 +226,55 @@ test('leaving during a send still shows the result on return', async ({ page }) 
   await page.goForward();
   await page.getByRole('button', { name: 'EMAIL ME' }).click();
   await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+});
+
+test('an invalid email is flagged at the field and blocks sending until fixed or removed', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const email = page.getByLabel('Your email', { exact: true });
+  const send = page.getByRole('button', { name: 'SEND MESSAGE' });
+  await message.fill('Hello');
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+
+  // No nagging mid-word; the warning comes on leaving the field.
+  await email.pressSequentially('jordan@gmail');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await message.focus();
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(email).toHaveAccessibleDescription(/valid email/);
+  await expect(send).toBeDisabled();
+
+  await email.focus();
+  await email.press('End');
+  await email.pressSequentially('.com');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(send).toBeEnabled();
+
+  await email.fill('jordan@gmail');
+  await message.focus();
+  await expect(send).toBeDisabled();
+  await page.getByRole('button', { name: 'Remove your email' }).click();
+  await expect(send).toBeEnabled();
+
+  // An open but empty field is fine: the address is optional.
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  await message.focus();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+  expect(received).toHaveLength(1);
+  expect(received[0].email).toBe('');
+});
+
+test('the email warning does not move the buttons, so pressing Cancel still works', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openForm(page);
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  const cancel = page.getByRole('button', { name: 'CANCEL' });
+  const before = await cancel.boundingBox();
+  await page.getByLabel('Your email', { exact: true }).fill('jordan@gmail');
+  await page.getByLabel('Message', { exact: true }).focus();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(await cancel.boundingBox()).toEqual(before);
 });
