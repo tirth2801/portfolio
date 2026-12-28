@@ -28,9 +28,9 @@ function hideCompanionBubble() {
   companionBubble?.classList.remove('is-visible');
 }
 
-// Below the layout breakpoint the bubble would drop over the page content, so
-// there it only opens when the visitor taps the avatar.
-const isCompact = matchMedia('(max-width: 899px)');
+// In the compact layout the bubble would drop over the page content, so there it
+// only opens when the visitor taps the avatar. Same query as in global.css.
+const isCompact = matchMedia('(max-width: 899px), (max-width: 1100px) and (max-height: 700px)');
 
 function setCompanionMessage(durationMs = COMPANION_INTERACT_MS) {
   if (!companionBubbleText) return;
