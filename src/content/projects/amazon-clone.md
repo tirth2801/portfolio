@@ -3,7 +3,7 @@ title: Amazon Clone
 repoUrl: https://github.com/tirth2801/amazon-clone
 liveUrl: https://clone-cbb4c.web.app/
 image: amazonClone.png
-order: 1
+order: 2
 featured: true
 stack: [MERN, Stripe]
 summary: Full-stack e-commerce with Firebase auth, Stripe checkout, and per-user order history persisted in MongoDB.

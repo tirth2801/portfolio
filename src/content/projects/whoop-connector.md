@@ -1,7 +1,7 @@
 ---
 title: WHOOP Connector
 image: whoop-connector.jpg
-order: 4
+order: 1
 featured: true
 inProgress: true
 stack: [SwiftUI, FastAPI]
