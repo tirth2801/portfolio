@@ -38,6 +38,7 @@ Consequences worth knowing:
 - **The destination address must never appear in this public repo**, or in any Worker response or log. It lives only in the Worker's `CONTACT_TO` secret, and `tests/worker.spec.ts` checks that failures don't leak it.
 - The Worker is **not** deployed by GitHub Actions. After changing `workers/contact/src/index.ts`, run `npx wrangler deploy` in `workers/contact/`. Secrets (`CONTACT_TO`, `TURNSTILE_SECRET`) are kept across deploys; set them with `npx wrangler secret put`.
 - Spam protection is Cloudflare Turnstile (checked by the Worker) plus three attempts a minute per visitor. The Turnstile widget only accepts `tirthshroff.com`, and the Worker only accepts that origin, so real sending can't be tried from localhost.
+- Replying from Tirth's normal inbox shows the visitor the real address. The form itself never does.
 - `CONTACT_TO` must stay a verified destination address in Cloudflare Email Routing; sending to it is free only because of that.
 
 ## Architecture

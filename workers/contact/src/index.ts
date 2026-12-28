@@ -19,7 +19,9 @@ const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverif
 const MAX_MESSAGE = 2000; // keep in step with the textarea's maxlength
 const MAX_EMAIL = 254;
 const MAX_BODY_BYTES = 16_000;
-const EMAIL_PATTERN = /^[^\s@<>",;:()[\]\\]+@[^\s@<>",;:()[\]\\]+\.[^\s@<>",;:()[\]\\]+$/;
+const VERIFY_TIMEOUT_MS = 5000; // well inside the page's own timeout, so a retry can't deliver twice
+// \p{C} covers control and direction-override characters.
+const EMAIL_PATTERN = /^[^\s\p{C}@<>",;:()[\]\\]+@[^\s\p{C}@<>",;:()[\]\\]+\.[^\s\p{C}@<>",;:()[\]\\]+$/u;
 
 function reply(status: number, error?: string) {
   return Response.json(error ? { ok: false, error } : { ok: true }, {
@@ -28,11 +30,31 @@ function reply(status: number, error?: string) {
   });
 }
 
+/** Reads the body, giving up as soon as it passes the limit. Null means too large. */
+async function readBody(request: Request) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 async function isHuman(token: string, ip: string, secret: string) {
   const res = await fetch(SITEVERIFY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ secret, response: token, remoteip: ip }),
+    signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
   });
   const result = (await res.json()) as { success?: boolean; hostname?: string; action?: string };
   return result.success === true && result.hostname === SITE_HOSTNAME && result.action === 'contact';
@@ -59,8 +81,8 @@ export default {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       if (!(await env.RATE_LIMITER.limit({ key: ip })).success) return reply(429, 'rate_limited');
 
-      const raw = await request.text();
-      if (raw.length > MAX_BODY_BYTES) return reply(413, 'too_large');
+      const raw = await readBody(request);
+      if (raw === null) return reply(413, 'too_large');
       let body: Record<string, unknown> | null;
       try {
         body = JSON.parse(raw);

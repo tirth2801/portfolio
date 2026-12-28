@@ -59,6 +59,8 @@ for (const [name, body, status] of [
   ['an empty message', { message: '  ', token: 't' }, 400],
   ['a message that is too long', { message: 'x'.repeat(2001), token: 't' }, 400],
   ['a header injection in the email', { message: 'Hi', email: 'a@b.co\r\nBcc: c@d.co', token: 't' }, 400],
+  ['a direction override in the email', { message: 'Hi', email: 'a\u202e@b.co', token: 't' }, 400],
+  ['a body that is too large', { message: 'Hi', token: 'x'.repeat(16_001) }, 413],
   ['a missing token', { message: 'Hi' }, 403],
   ['broken JSON', '{', 400],
   ['null', 'null', 400],
