@@ -16,10 +16,13 @@ const SITE_HOSTNAME = 'tirthshroff.com';
 const FROM = { email: 'hello@tirthshroff.com', name: 'Website contact form' };
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
+const DNS_URL = 'https://cloudflare-dns.com/dns-query';
+
 const MAX_MESSAGE = 2000; // keep in step with the textarea's maxlength
 const MAX_EMAIL = 254;
 const MAX_BODY_BYTES = 16_000;
 const VERIFY_TIMEOUT_MS = 5000; // well inside the page's own timeout, so a retry can't deliver twice
+const DNS_TIMEOUT_MS = 3000;
 // \p{C} covers control and direction-override characters.
 const EMAIL_PATTERN = /^[^\s\p{C}@<>",;:()[\]\\]+@[^\s\p{C}@<>",;:()[\]\\]+\.[^\s\p{C}@<>",;:()[\]\\]+$/u;
 
@@ -60,6 +63,39 @@ async function isHuman(token: string, ip: string, secret: string) {
   return result.success === true && result.hostname === SITE_HOSTNAME && result.action === 'contact';
 }
 
+interface DnsReply {
+  Status: number;
+  Answer?: { type: number; data: string }[];
+}
+
+async function lookup(name: string, type: 'MX' | 'A' | 'AAAA', signal: AbortSignal) {
+  const url = `${DNS_URL}?${new URLSearchParams({ name, type })}`;
+  const res = await fetch(url, { headers: { Accept: 'application/dns-json' }, signal });
+  const { Status, Answer = [] } = (await res.json()) as DnsReply;
+  if (Status !== 0 && Status !== 3) throw new Error('dns'); // 3: no such domain
+  const code = { A: 1, MX: 15, AAAA: 28 }[type];
+  return Answer.filter((record) => record.type === code).map((record) => record.data);
+}
+
+/**
+ * False only when DNS says for certain that a domain can't receive email. If the
+ * lookup fails or is slow, the message goes through rather than getting lost.
+ */
+async function canReceiveEmail(domain: string) {
+  try {
+    const signal = AbortSignal.timeout(DNS_TIMEOUT_MS);
+    const name = new URL(`https://${domain}`).hostname; // turns münchen.de into its DNS form
+    const servers = await lookup(name, 'MX', signal);
+    // A lone "." is how a domain says it takes no email.
+    if (servers.length) return servers.some((server) => !/^\d+\s+\.$/.test(server));
+    // Without mail servers, email goes to the domain's own address, if it has one.
+    const addresses = await Promise.all([lookup(name, 'A', signal), lookup(name, 'AAAA', signal)]);
+    return addresses.flat().length > 0;
+  } catch {
+    return true;
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -95,6 +131,7 @@ export default {
       const token = typeof body?.token === 'string' ? body.token : '';
       if (!message || message.length > MAX_MESSAGE) return reply(400, 'invalid_message');
       if (email && (email.length > MAX_EMAIL || !EMAIL_PATTERN.test(email))) return reply(400, 'invalid_email');
+      if (email && !(await canReceiveEmail(email.split('@')[1]))) return reply(400, 'invalid_domain');
       if (!token || !(await isHuman(token, ip, env.TURNSTILE_SECRET))) return reply(403, 'not_verified');
 
       await env.EMAIL.send({

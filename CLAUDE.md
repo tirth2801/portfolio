@@ -39,6 +39,7 @@ Consequences worth knowing:
 - The Worker is **not** deployed by GitHub Actions. After changing `workers/contact/src/index.ts`, run `npx wrangler deploy` in `workers/contact/`. Secrets (`CONTACT_TO`, `TURNSTILE_SECRET`) are kept across deploys; set them with `npx wrangler secret put`.
 - Spam protection is Cloudflare Turnstile (checked by the Worker) plus three attempts a minute per visitor. The Turnstile widget only accepts `tirthshroff.com`, and the Worker only accepts that origin, so real sending can't be tried from localhost.
 - `src/scripts/email.ts` decides what the page accepts as an email address. Keep it at least as strict as the Worker's own pattern; `tests/worker.spec.ts` compares them.
+- `email.ts` also spots likely typos (`gmial.com`) and the page offers a one-tap fix, which never blocks sending. The Worker looks up the domain's DNS and answers `invalid_domain` only when it definitely can't receive email. If the lookup fails, the message goes through. Neither can tell whether a mailbox exists. `example.com` declares that it takes no email, so it is refused on the live form.
 - Replying from Tirth's normal inbox shows the visitor the real address. The form itself never does.
 - `CONTACT_TO` must stay a verified destination address in Cloudflare Email Routing; sending to it is free only because of that.
 

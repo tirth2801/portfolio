@@ -1126,6 +1126,22 @@ a:hover {
   text-decoration: underline;
 }
 
+/* A full-size tap target on a line as short as the hint it replaces. */
+.contact-email-suggest {
+  display: block;
+  min-height: 44px;
+  margin: -8px 0 calc(8px - 44px + 1lh);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--cyan);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 #contact-check:empty {
   display: none;
 }

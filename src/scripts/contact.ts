@@ -1,7 +1,7 @@
 // The Contact screen's message window. Messages go to the Worker in
 // workers/contact, which holds the destination address; nothing here knows it.
 
-import { isEmail } from './email';
+import { isEmail, suggestDomain } from './email';
 
 interface Turnstile {
   render(el: HTMLElement, options: Record<string, unknown>): string;
@@ -27,6 +27,7 @@ const ERRORS: Record<string, string> = {
 // Short enough for one line on a small phone. A second line would move the
 // buttons just as someone presses one, since pressing is what shows it.
 const EMAIL_ERROR = 'Enter a valid email, or remove it.';
+const DOMAIN_ERROR = "That address can't receive email.";
 const DEFAULT_ERROR = "That didn't send. Your message is still here, so please try again.";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,6 +37,8 @@ const message = $<HTMLTextAreaElement>('contact-message');
 const email = $<HTMLInputElement>('contact-email');
 const emailField = $('contact-email-field');
 const emailHint = $('contact-email-hint');
+const emailNote = $('contact-email-note');
+const emailSuggest = $<HTMLButtonElement>('contact-email-suggest');
 const emailError = $('contact-email-error');
 const emailAdd = $<HTMLButtonElement>('contact-email-add');
 const emailRemove = $<HTMLButtonElement>('contact-email-remove');
@@ -50,6 +53,8 @@ let turnstileLoading: Promise<Turnstile> | undefined;
 // 'checking' can still be cancelled; once 'posting', the message is on its way.
 let phase: 'idle' | 'checking' | 'posting' = 'idle';
 let checkAbort: AbortController | undefined;
+// Domains the Worker looked up and found can't receive email.
+const deadDomains = new Set<string>();
 
 // Loaded only once someone opens the window, so other visitors never fetch it.
 function loadTurnstile() {
@@ -127,20 +132,37 @@ function updateSend() {
   sendButton.disabled = phase !== 'idle' || !emailError.hidden;
 }
 
+const domainOf = (address: string) => address.split('@').at(-1)!.toLowerCase();
+
+function emailProblem() {
+  const address = email.value.trim();
+  // A half-typed address can read as empty, so ask the browser about that too.
+  if (address ? !isEmail(address) : email.validity.badInput) return EMAIL_ERROR;
+  return deadDomains.has(domainOf(address)) ? DOMAIN_ERROR : '';
+}
+
 /** Marks the email field as wrong, which also blocks sending until it's fixed or removed. */
-function flagEmail(wrong: boolean) {
-  emailError.textContent = wrong ? EMAIL_ERROR : '';
-  emailError.hidden = !wrong;
-  emailHint.hidden = wrong;
-  email.setAttribute('aria-invalid', String(wrong));
-  email.setAttribute('aria-describedby', wrong ? 'contact-email-error' : 'contact-email-hint');
+function flagEmail(problem: string) {
+  emailError.textContent = problem;
+  emailError.hidden = !problem;
+  email.setAttribute('aria-invalid', String(!!problem));
+  email.setAttribute('aria-describedby', problem ? 'contact-email-error' : 'contact-email-hint');
   updateSend();
 }
 
-function emailIsWrong() {
-  const address = email.value.trim();
-  // A half-typed address can read as empty, so ask the browser about that too.
-  return address ? !isEmail(address) : email.validity.badInput;
+/** Offers a fix for a likely typo. It takes the hint's line, so nothing moves, and never blocks sending. */
+function updateSuggestion(typing = false) {
+  const domain = suggestDomain(email.value.trim(), typing);
+  emailSuggest.textContent = domain && `Did you mean ${domain}?`;
+  emailSuggest.dataset.domain = domain;
+  emailSuggest.hidden = !domain;
+  emailHint.hidden = !!domain || !emailError.hidden;
+  emailNote.hidden = emailHint.hidden && !domain;
+}
+
+function checkEmail(problem = emailProblem()) {
+  flagEmail(problem);
+  updateSuggestion();
 }
 
 function setEmailOpen(open: boolean) {
@@ -149,7 +171,7 @@ function setEmailOpen(open: boolean) {
   emailAdd.setAttribute('aria-expanded', String(open));
   if (!open) {
     email.value = '';
-    flagEmail(false);
+    checkEmail();
   }
 }
 
@@ -163,7 +185,7 @@ function setPhase(value: typeof phase) {
   updateSend();
   sendButton.textContent = busy ? 'SENDING…' : 'SEND MESSAGE';
   message.readOnly = email.readOnly = busy;
-  emailAdd.disabled = emailRemove.disabled = busy;
+  emailAdd.disabled = emailRemove.disabled = emailSuggest.disabled = busy;
   closeButtons.forEach((el) => (el.disabled = value === 'posting'));
 }
 
@@ -179,9 +201,10 @@ form.addEventListener('submit', async (e) => {
   const text = message.value.trim();
   const from = email.value.trim();
   if (!text) return showError('Write a message first.', message);
-  if (emailIsWrong()) {
+  const problem = emailProblem();
+  if (problem) {
     showError('');
-    flagEmail(true);
+    checkEmail(problem);
     email.focus();
     return;
   }
@@ -201,8 +224,9 @@ form.addEventListener('submit', async (e) => {
     });
     if (!res.ok) {
       const { error } = await res.json().catch(() => ({ error: '' }));
-      if (error === 'invalid_email') {
-        flagEmail(true);
+      if (error === 'invalid_email' || error === 'invalid_domain') {
+        if (error === 'invalid_domain') deadDomains.add(domainOf(from));
+        checkEmail(error === 'invalid_domain' ? DOMAIN_ERROR : EMAIL_ERROR);
         email.focus();
       } else {
         showError(ERRORS[error] ?? DEFAULT_ERROR);
@@ -269,9 +293,16 @@ dialog.addEventListener('cancel', (e) => {
 message.addEventListener('input', updateCount);
 // Judge the address once they leave the field, not while they type it. After
 // that, clear the warning as soon as it's right.
-email.addEventListener('blur', () => flagEmail(emailIsWrong()));
+email.addEventListener('blur', () => checkEmail());
 email.addEventListener('input', () => {
-  if (!emailError.hidden) flagEmail(emailIsWrong());
+  if (!emailError.hidden) flagEmail(emailProblem());
+  updateSuggestion(true);
+});
+emailSuggest.addEventListener('click', () => {
+  const address = email.value.trim();
+  email.value = address.slice(0, address.indexOf('@') + 1) + emailSuggest.dataset.domain;
+  checkEmail();
+  email.focus();
 });
 emailAdd.addEventListener('click', () => {
   setEmailOpen(true);

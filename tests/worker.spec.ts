@@ -1,12 +1,21 @@
 import { test, expect } from '@playwright/test';
-import { isEmail } from '../src/scripts/email';
+import { isEmail, suggestDomain } from '../src/scripts/email';
 import worker, { type Env } from '../workers/contact/src/index';
 
 const OWNER = 'owner@inbox.example';
+// What Cloudflare's DNS service answers for each record type. A missing type means no records.
+type Dns = { status?: number } & Partial<Record<'MX' | 'A' | 'AAAA', string[]>>;
+const RECORD = { A: 1, MX: 15, AAAA: 28 };
 type Sent = Parameters<Env['EMAIL']['send']>[0];
 
-function setup({ allowed = true, sendError, verify = {} }: { allowed?: boolean; sendError?: Error; verify?: object } = {}) {
+function setup({
+  allowed = true,
+  sendError,
+  verify = {},
+  dns = { MX: ['10 mail.example.'] },
+}: { allowed?: boolean; sendError?: Error; verify?: object; dns?: Dns | Error } = {}) {
   const sent: Sent[] = [];
+  const looked: string[] = [];
   const env: Env = {
     CONTACT_TO: OWNER,
     TURNSTILE_SECRET: 'secret',
@@ -18,8 +27,17 @@ function setup({ allowed = true, sendError, verify = {} }: { allowed?: boolean; 
       },
     },
   };
-  globalThis.fetch = async () =>
-    Response.json({ success: true, hostname: 'tirthshroff.com', action: 'contact', ...verify });
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.hostname === 'cloudflare-dns.com') {
+      if (dns instanceof Error) throw dns;
+      const type = url.searchParams.get('type') as 'MX' | 'A' | 'AAAA';
+      looked.push(`${type} ${url.searchParams.get('name')}`);
+      const Answer = dns[type]?.map((data) => ({ type: RECORD[type], data }));
+      return Response.json({ Status: dns.status ?? 0, Answer });
+    }
+    return Response.json({ success: true, hostname: 'tirthshroff.com', action: 'contact', ...verify });
+  };
   const post = (body: unknown, origin = 'https://tirthshroff.com') =>
     worker.fetch(
       new Request('https://api.tirthshroff.com/contact', {
@@ -29,7 +47,7 @@ function setup({ allowed = true, sendError, verify = {} }: { allowed?: boolean; 
       }),
       env,
     );
-  return { sent, post };
+  return { sent, looked, post };
 }
 
 const realFetch = globalThis.fetch;
@@ -107,4 +125,55 @@ test('the page check catches malformed addresses, and the Worker takes all it ac
   expect(INVALID.filter(isEmail)).toEqual([]);
   const { post } = setup();
   for (const email of VALID) expect((await post({ message: 'Hi', email, token: 't' })).status, email).toBe(200);
+});
+
+for (const [name, dns, status] of [
+  ['takes a domain with mail servers', { MX: ['5 mx.example.'] }, 200],
+  ['takes a domain with only an address', { AAAA: ['2001:db8::1'] }, 200],
+  ['refuses a domain that does not exist', { status: 3 }, 400],
+  ['refuses a domain with no records', {}, 400],
+  ['refuses a domain that says it takes no email', { MX: ['0 .'], A: ['192.0.2.1'] }, 400],
+  ['lets the message through when the lookup breaks', new Error('timeout'), 200],
+  ['lets the message through when DNS reports a failure', { status: 2 }, 200],
+] as [string, Dns | Error, number][]) {
+  test(`domain check ${name}`, async () => {
+    const { sent, post } = setup({ dns });
+    const res = await post({ message: 'Hi', email: 'jo@example.com', token: 't' });
+    expect(res.status).toBe(status);
+    if (status === 400) expect(await res.json()).toEqual({ ok: false, error: 'invalid_domain' });
+    expect(sent).toHaveLength(status === 200 ? 1 : 0);
+  });
+}
+
+test('the domain check looks up only the domain, and only when an email was left', async () => {
+  const { looked, post } = setup();
+  await post({ message: 'Hi', token: 't' });
+  expect(looked).toEqual([]);
+  await post({ message: 'Hi', email: 'jo@m\u00fcnchen.de', token: 't' });
+  expect(looked).toEqual(['MX xn--mnchen-3ya.de']);
+});
+
+test('suggests a domain for likely typos only', () => {
+  const suggestions = {
+    'jo@gmial.com': 'gmail.com',
+    'jo@GMAI.com': 'gmail.com',
+    'jo@gmail.con': 'gmail.com',
+    'jo@gmail.co': 'gmail.com',
+    'jo@gmial.con': 'gmail.com',
+    'jo@hotmial.com': 'hotmail.com',
+    'jo@outlok.com': 'outlook.com',
+    'jo@company.con': 'company.com',
+    'jo@gmail.com': '',
+    'jo@ymail.com': '',
+    'jo@mail.com': '',
+    'jo@email.com': '',
+    'jo@hotmail.co.uk': '',
+    'jo@company.co': '',
+    'jo@gmial': '',
+  };
+  for (const [address, domain] of Object.entries(suggestions)) expect(suggestDomain(address), address).toBe(domain);
+  // These may just be unfinished: gmail.com, company.consulting.
+  expect(suggestDomain('jo@gmail.co', true)).toBe('');
+  expect(suggestDomain('jo@company.con', true)).toBe('');
+  expect(suggestDomain('jo@gmial.com', true)).toBe('gmail.com');
 });
