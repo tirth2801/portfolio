@@ -1362,67 +1362,16 @@ a:hover {
   margin-top: 14px;
 }
 
-/* Mobile */
+/* Compact: phones, plus short tablet-sized screens (an open iPhone Duo held
+   sideways). src/scripts/os.ts uses the same query, so keep the two in step. */
 
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-width: 1100px) and (max-height: 700px) {
   :root {
     --statusbar-height: 52px; /* room for 44px touch targets */
   }
 
-  .os-menu-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
-
-  .os-dock {
-    display: none;
-    background: #090e1a;
-    width: min(260px, 80vw);
-    box-shadow: 20px 0 40px rgba(0, 0, 0, 0.4);
-  }
-
-  .os-dock.is-open {
-    display: flex;
-  }
-
-  .os-dock.is-open + .os-dock-backdrop {
-    display: block;
-    position: absolute;
-    inset: var(--statusbar-height) 0 0;
-    background: rgba(4, 7, 13, 0.6);
-    z-index: 19;
-  }
-
   .os-dock-btn {
     min-height: 44px;
-  }
-
-  .os-viewport {
-    left: 0;
-  }
-
-  .os-screen {
-    padding: 40px 24px;
-  }
-
-  .about-grid,
-  .contact-grid,
-  .edu-layout,
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .skills-grid,
-  .projects-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .work-primary-head {
-    flex-direction: column;
   }
 
   /* The companion sits in the status bar so it never covers page content;
@@ -1462,6 +1411,73 @@ a:hover {
     height: 44px;
   }
 
+  .btn,
+  .about-links a,
+  .contact-links a,
+  .contact-links button,
+  .project-card-links a,
+  .project-card-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 899px) {
+  .os-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .os-dock {
+    display: none;
+    background: #090e1a;
+    width: min(260px, 80vw);
+    box-shadow: 20px 0 40px rgba(0, 0, 0, 0.4);
+  }
+
+  .os-dock.is-open {
+    display: flex;
+  }
+
+  .os-dock.is-open + .os-dock-backdrop {
+    display: block;
+    position: absolute;
+    inset: var(--statusbar-height) 0 0;
+    background: rgba(4, 7, 13, 0.6);
+    z-index: 19;
+  }
+
+  .os-viewport {
+    left: 0;
+  }
+
+  .os-screen {
+    padding: 40px 24px;
+  }
+
+  .about-grid,
+  .contact-grid,
+  .edu-layout,
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skills-grid,
+  .projects-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .work-primary-head {
+    flex-direction: column;
+  }
+
   .os-statusbar {
     padding: 0 60px 0 4px;
   }
@@ -1473,17 +1489,6 @@ a:hover {
 
   .avatar-frame {
     max-width: 320px;
-  }
-
-  .btn,
-  .about-links a,
-  .contact-links a,
-  .contact-links button,
-  .project-card-links a,
-  .project-card-status {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
   }
 
   .contact-dialog-bar {
@@ -1548,6 +1553,249 @@ a:hover {
     position: static;
     background: none;
     backdrop-filter: none;
+  }
+}
+
+/* Medium width: an open iPhone Duo held upright, small tablets, phones sideways */
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .os-screen {
+    padding: 44px 32px;
+  }
+
+  .stats-grid,
+  .projects-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .about-grid,
+  .contact-grid,
+  .edu-layout {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 28px;
+  }
+
+  .home-title {
+    font-size: 96px;
+  }
+
+  .home-typeline {
+    min-height: 28px;
+  }
+
+  .stats-grid {
+    margin-top: 48px;
+  }
+
+  .stat-tile {
+    padding: 24px;
+  }
+
+  .stat-value {
+    font-size: 36px;
+  }
+
+  .project-card-body {
+    padding: 18px 20px;
+  }
+
+  .project-card-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .contact-title {
+    font-size: 52px;
+  }
+
+  .edu-header-sticky {
+    padding-top: 0;
+  }
+
+  .edu-photo-col {
+    position: sticky;
+    top: 44px;
+    padding-top: 0;
+  }
+}
+
+/* Short phones: a closed iPhone Duo, or any phone, held sideways */
+
+@media (max-width: 899px) and (max-height: 480px) {
+  .os-screen {
+    padding: 22px 24px;
+  }
+
+  .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .home-title {
+    font-size: 58px;
+  }
+
+  .home-title br {
+    display: none;
+  }
+
+  .home-typeline {
+    margin-top: 12px;
+    min-height: 28px;
+  }
+
+  .home-actions {
+    margin-top: 18px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 24px;
+  }
+
+  .about-heading {
+    font-size: 32px;
+    margin-bottom: 16px;
+  }
+
+  .about-grid,
+  .contact-grid {
+    grid-template-columns: 1.7fr 1fr;
+    gap: 24px;
+  }
+
+  /* Keeps the photo, and the buttons centered beside it, within a short screen. */
+  .avatar-frame {
+    max-width: 190px;
+  }
+
+  .contact-title {
+    font-size: 38px;
+  }
+
+  .contact-lede {
+    margin: 12px 0 18px;
+    font-size: 16px;
+  }
+
+  .contact-links {
+    gap: 10px;
+  }
+
+  .contact-links a,
+  .contact-links button {
+    padding: 10px 16px;
+  }
+
+  .edu-header-sticky {
+    padding-top: 0;
+    padding-bottom: 14px;
+  }
+
+  .edu-timeline {
+    margin-top: 20px;
+  }
+
+  .edu-photo-col {
+    top: 22px;
+  }
+}
+
+/* Short and wide: an open iPhone Duo held sideways. Keeps the dock, but tightens
+   everything so a screen's main content fits without scrolling. */
+
+@media (min-width: 900px) and (max-width: 1100px) and (max-height: 700px) {
+  :root {
+    --dock-width: 168px;
+  }
+
+  .os-statusbar {
+    padding-right: 62px; /* room for the companion */
+  }
+
+  .os-dock {
+    padding: 14px 10px;
+  }
+
+  .os-dock-btn {
+    font-size: 13px;
+  }
+
+  .os-screen {
+    padding: 32px 36px;
+  }
+
+  .home-title {
+    font-size: 88px;
+  }
+
+  .home-title br {
+    display: none;
+  }
+
+  .home-typeline {
+    margin-top: 18px;
+  }
+
+  .home-actions {
+    margin-top: 28px;
+  }
+
+  .stats-grid {
+    margin-top: 34px;
+    max-width: none;
+  }
+
+  .about-heading {
+    font-size: 40px;
+    margin-bottom: 22px;
+  }
+
+  .about-bio p {
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  .about-grid,
+  .contact-grid,
+  .edu-layout {
+    gap: 32px;
+  }
+
+  .about-grid,
+  .edu-layout {
+    grid-template-columns: 1.9fr 1fr;
+  }
+
+  .skill-card {
+    padding: 20px;
+  }
+
+  .project-card-media {
+    height: 150px;
+  }
+
+  .project-card-body {
+    padding: 16px 20px;
+  }
+
+  .project-card-name {
+    font-size: 18px;
+  }
+
+  .work-primary {
+    padding: 22px 26px;
+  }
+
+  /* Pinned, this heading would cover nearly half of a screen this short. */
+  .edu-header-sticky {
+    position: static;
+    padding-top: 0;
+    background: none;
+  }
+
+  .edu-photo-col {
+    top: 32px;
+    padding-top: 0;
   }
 }
 
