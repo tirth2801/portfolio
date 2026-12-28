@@ -278,3 +278,54 @@ test('the email warning does not move the buttons, so pressing Cancel still work
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await cancel.boundingBox()).toEqual(before);
 });
+
+test('a likely typo gets a one-tap fix that moves nothing and never blocks sending', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  const email = page.getByLabel('Your email', { exact: true });
+  const send = page.getByRole('button', { name: 'SEND MESSAGE' });
+  const before = await send.boundingBox();
+
+  await email.pressSequentially('jordan@gmial.com');
+  const fix = page.getByRole('button', { name: 'Did you mean gmail.com?' });
+  await expect(fix).toBeVisible();
+  await expect(send).toBeEnabled();
+  expect(await send.boundingBox()).toEqual(before);
+  expect((await fix.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await fix.click();
+  await expect(email).toHaveValue('jordan@gmail.com');
+  await expect(fix).toBeHidden();
+  await expect(page.getByText('Only used to reply to you.')).toBeVisible();
+
+  await email.fill('jordan@gmial.com');
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+  expect(received[0].email).toBe('jordan@gmial.com');
+});
+
+test('a domain that cannot receive email is flagged and stays blocked until changed', async ({ page }) => {
+  const received = await mockCloudflare(page, 400, { ok: false, error: 'invalid_domain' });
+  await openForm(page);
+  const message = page.getByLabel('Message', { exact: true });
+  const email = page.getByLabel('Your email', { exact: true });
+  const send = page.getByRole('button', { name: 'SEND MESSAGE' });
+  await message.fill('Hello');
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  await email.fill('jordan@no-such-place.con');
+  await send.click();
+  await expect(page.getByRole('alert')).toHaveText("That address can't receive email.");
+  await expect(email).toBeFocused();
+  await expect(message).toHaveValue('Hello');
+
+  await message.focus();
+  await expect(send).toBeDisabled();
+  expect(received).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Did you mean no-such-place.com?' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(send).toBeEnabled();
+});
