@@ -1,6 +1,8 @@
 // The Contact screen's message window. Messages go to the Worker in
 // workers/contact, which holds the destination address; nothing here knows it.
 
+import { isEmail } from './email';
+
 interface Turnstile {
   render(el: HTMLElement, options: Record<string, unknown>): string;
   execute(id: string): void;
@@ -13,7 +15,6 @@ declare global {
 }
 
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOAD_TIMEOUT_MS = 15_000;
 const CHECK_TIMEOUT_MS = 30_000;
 const CLICK_TIMEOUT_MS = 180_000; // Cloudflare is waiting for the visitor
@@ -21,9 +22,11 @@ const SEND_TIMEOUT_MS = 20_000;
 
 const ERRORS: Record<string, string> = {
   rate_limited: "That's a few messages in a row. Wait a minute, then try again.",
-  invalid_email: "That email address doesn't look right.",
   not_verified: "The spam check didn't pass. Your message is still here, so please try again.",
 };
+// Short enough for one line on a small phone. A second line would move the
+// buttons just as someone presses one, since pressing is what shows it.
+const EMAIL_ERROR = 'Enter a valid email, or remove it.';
 const DEFAULT_ERROR = "That didn't send. Your message is still here, so please try again.";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,6 +35,8 @@ const form = $<HTMLFormElement>('contact-form');
 const message = $<HTMLTextAreaElement>('contact-message');
 const email = $<HTMLInputElement>('contact-email');
 const emailField = $('contact-email-field');
+const emailHint = $('contact-email-hint');
+const emailError = $('contact-email-error');
 const emailAdd = $<HTMLButtonElement>('contact-email-add');
 const emailRemove = $<HTMLButtonElement>('contact-email-remove');
 const errorEl = $('contact-error');
@@ -112,19 +117,40 @@ async function getToken(signal: AbortSignal) {
 function showError(text: string, field?: HTMLElement) {
   errorEl.textContent = text;
   errorEl.hidden = !text;
-  for (const el of [message, email]) {
-    el.setAttribute('aria-invalid', String(el === field));
-    if (el === field) el.setAttribute('aria-describedby', 'contact-error');
-    else el.removeAttribute('aria-describedby');
-  }
+  message.setAttribute('aria-invalid', String(field === message));
+  if (field === message) message.setAttribute('aria-describedby', 'contact-error');
+  else message.removeAttribute('aria-describedby');
   field?.focus();
+}
+
+function updateSend() {
+  sendButton.disabled = phase !== 'idle' || !emailError.hidden;
+}
+
+/** Marks the email field as wrong, which also blocks sending until it's fixed or removed. */
+function flagEmail(wrong: boolean) {
+  emailError.textContent = wrong ? EMAIL_ERROR : '';
+  emailError.hidden = !wrong;
+  emailHint.hidden = wrong;
+  email.setAttribute('aria-invalid', String(wrong));
+  email.setAttribute('aria-describedby', wrong ? 'contact-email-error' : 'contact-email-hint');
+  updateSend();
+}
+
+function emailIsWrong() {
+  const address = email.value.trim();
+  // A half-typed address can read as empty, so ask the browser about that too.
+  return address ? !isEmail(address) : email.validity.badInput;
 }
 
 function setEmailOpen(open: boolean) {
   emailField.hidden = !open;
   emailAdd.hidden = open;
   emailAdd.setAttribute('aria-expanded', String(open));
-  if (!open) email.value = '';
+  if (!open) {
+    email.value = '';
+    flagEmail(false);
+  }
 }
 
 function updateCount() {
@@ -134,7 +160,7 @@ function updateCount() {
 function setPhase(value: typeof phase) {
   phase = value;
   const busy = value !== 'idle';
-  sendButton.disabled = busy;
+  updateSend();
   sendButton.textContent = busy ? 'SENDING…' : 'SEND MESSAGE';
   message.readOnly = email.readOnly = busy;
   emailAdd.disabled = emailRemove.disabled = busy;
@@ -153,7 +179,12 @@ form.addEventListener('submit', async (e) => {
   const text = message.value.trim();
   const from = email.value.trim();
   if (!text) return showError('Write a message first.', message);
-  if (from && !EMAIL_PATTERN.test(from)) return showError(ERRORS.invalid_email, email);
+  if (emailIsWrong()) {
+    showError('');
+    flagEmail(true);
+    email.focus();
+    return;
+  }
 
   showError('');
   const abort = (checkAbort = new AbortController());
@@ -170,7 +201,12 @@ form.addEventListener('submit', async (e) => {
     });
     if (!res.ok) {
       const { error } = await res.json().catch(() => ({ error: '' }));
-      showError(ERRORS[error] ?? DEFAULT_ERROR, error === 'invalid_email' ? email : undefined);
+      if (error === 'invalid_email') {
+        flagEmail(true);
+        email.focus();
+      } else {
+        showError(ERRORS[error] ?? DEFAULT_ERROR);
+      }
       return;
     }
     $('contact-sent-note').textContent = from
@@ -189,7 +225,7 @@ form.addEventListener('submit', async (e) => {
     if (checkAbort === abort) {
       setPhase('idle');
       // Disabling the button dropped its focus. Give it back after a failure.
-      if (dialog.open && !errorEl.hidden && document.activeElement !== email) sendButton.focus();
+      if (dialog.open && !errorEl.hidden) sendButton.focus();
     }
   }
 });
@@ -231,6 +267,12 @@ dialog.addEventListener('cancel', (e) => {
 });
 
 message.addEventListener('input', updateCount);
+// Judge the address once they leave the field, not while they type it. After
+// that, clear the warning as soon as it's right.
+email.addEventListener('blur', () => flagEmail(emailIsWrong()));
+email.addEventListener('input', () => {
+  if (!emailError.hidden) flagEmail(emailIsWrong());
+});
 emailAdd.addEventListener('click', () => {
   setEmailOpen(true);
   email.focus();

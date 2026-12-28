@@ -33,8 +33,9 @@ const { endpoint, turnstileSiteKey } = site.contactForm;
         <label for="contact-email">Your email</label>
         <button class="contact-email-remove" id="contact-email-remove" type="button" aria-label="Remove your email">Remove</button>
       </div>
-      <input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@company.com" />
-      <p class="contact-hint">Only used to reply to you.</p>
+      <input id="contact-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@company.com" aria-describedby="contact-email-hint" />
+      <p class="contact-hint" id="contact-email-hint">Only used to reply to you.</p>
+      <p class="contact-hint contact-hint-error" id="contact-email-error" role="alert" hidden></p>
     </div>
 
     <div id="contact-check"></div>
