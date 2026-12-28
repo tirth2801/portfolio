@@ -37,7 +37,7 @@ Consequences worth knowing:
 - `src/layouts/BaseLayout.astro` — handles `<head>` (meta description, Open Graph/Twitter tags, favicon, apple-touch-icon) and imports `global.css` plus the two font packages. Fonts are **self-hosted through npm**; there are no Google Fonts or Font Awesome CDN links, and no Bootstrap, jQuery, or Popper. It also carries the Cloudflare Web Analytics beacon, gated behind `import.meta.env.PROD` so local dev doesn't report pageviews.
 - `src/scripts/os.ts` — all client-side behavior in one module, imported once from `BaseLayout`: hash-driven screen switching (dock items and in-page buttons are plain `<a href="#work">` links, and a `hashchange` listener shows the matching screen, so Back, refresh and shared links work), the typed-role rotator, the boot sequence, companion messages/quips, and a Konami-code easter egg. Checks `prefers-reduced-motion` up front and degrades accordingly.
 - `src/content.config.ts` — two content collections backed by markdown, using Astro's `glob` loader:
-  - `projects` (`src/content/projects/*.md`) — required: `title`, `repoUrl`, `order`. Optional: `liveUrl`, `image`, `stack` (string array), `summary`. Plus `featured` (boolean, defaults to `false`).
+  - `projects` (`src/content/projects/*.md`) — required: `title`, `order`. Optional: `repoUrl` (leave it out while the repo is private, and the card drops its CODE link), `liveUrl`, `image`, `stack` (string array), `summary`. Plus `featured` and `inProgress` (booleans, default `false`; `inProgress` puts an "IN PROGRESS" label on the card).
   - `work` (`src/content/work/*.md`) — required: `company`, `role`, `dates`, `order`. Optional: `image`. Plus `tier` (`'primary' | 'compact' | 'hidden'`, defaults to `'compact'`).
 
   How these actually render is non-obvious and worth reading before editing content:
@@ -53,7 +53,7 @@ Consequences worth knowing:
 
 ## Adding a new project entry
 
-Add a markdown file to `src/content/projects/` with `title`, `repoUrl`, and `order` in frontmatter, and put the screenshot in `public/images/`.
+Add a markdown file to `src/content/projects/` with `title`, `order`, and (if the repo is public) `repoUrl` in frontmatter, and put the screenshot in `public/images/`.
 
 To make it appear as a card, set `featured: true` and fill in `summary` (the description shown on the card), `stack` (rendered as the card's tag line), and `image`. Without `featured: true` the project only shows up as a name in the archive line at the bottom of the screen. Body bullets are optional and are not displayed. `Projects.astro` picks the file up automatically — no component editing required.
 

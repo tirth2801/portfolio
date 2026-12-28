@@ -13,7 +13,7 @@ const archived = allProjects.filter((p) => !p.data.featured);
   <h2 class="about-heading">Selected builds</h2>
   <div class="projects-grid">
     {featured.map((project) => {
-      const { title, repoUrl, liveUrl, image, stack, summary } = project.data;
+      const { title, repoUrl, liveUrl, image, stack, summary, inProgress } = project.data;
       const tag = stack?.join(' · ').toUpperCase();
       return (
         <div class="project-card">
@@ -29,7 +29,10 @@ const archived = allProjects.filter((p) => !p.data.featured);
             </div>
             {summary && <p class="project-card-desc">{summary}</p>}
             <div class="project-card-links mono">
-              <a target="_blank" rel="noopener" href={repoUrl}>CODE ↗</a>
+              {inProgress && <span class="project-card-status">IN PROGRESS</span>}
+              {repoUrl && (
+                <a target="_blank" rel="noopener" href={repoUrl}>CODE ↗</a>
+              )}
               {liveUrl && (
                 <a class="live" target="_blank" rel="noopener" href={liveUrl}>LIVE ↗</a>
               )}

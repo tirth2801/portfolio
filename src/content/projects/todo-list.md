@@ -3,7 +3,7 @@ title: To-Do List Application
 repoUrl: https://github.com/tirth2801/to-do-list-app
 liveUrl: https://application-todo-list.netlify.app/
 image: todoList.jpg
-order: 3
+order: 5
 ---
 
 - Used the codesandbox playground to build this react application.
