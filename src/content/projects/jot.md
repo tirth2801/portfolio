@@ -1,8 +1,8 @@
 ---
-title: Note Keeper
+title: Jot
 repoUrl: https://github.com/tirth2801/google-keep-clone
 liveUrl: https://note-keeper-application.netlify.app/
-image: note-keeper.jpg
+image: jot.jpg
 order: 3
 featured: true
 stack: [React, Hooks]
