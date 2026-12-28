@@ -78,7 +78,7 @@ for (const width of [320, 390]) {
       expect(overflowing, `${id} scrolls sideways`).toBe(0);
 
       const small = await page
-        .locator(`[data-screen="${id}"] :is(.btn, .about-links a, .contact-links a, .project-card-links a)`)
+        .locator(`[data-screen="${id}"] :is(.btn, .about-links a, .contact-links :is(a, button), .project-card-links a)`)
         .evaluateAll(
           (links, min) =>
             links.filter((a) => a.getBoundingClientRect().height < min).map((a) => a.textContent),

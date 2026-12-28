@@ -933,7 +933,8 @@ a:hover {
   font-size: 13px;
 }
 
-.contact-links a {
+.contact-links a,
+.contact-links button {
   padding: 14px 24px;
   border: 1px solid var(--border-mid);
   border-radius: 9px;
@@ -945,16 +946,226 @@ a:hover {
   transform: translateY(-2px);
 }
 
-.contact-links a.resume {
+.contact-links .contact-email {
   background: var(--cyan);
   color: #06121a;
+  font: inherit;
   font-weight: 700;
   border-color: var(--cyan);
+  cursor: pointer;
 }
 
-.contact-links a.resume:hover {
+.contact-links .contact-email:hover {
   box-shadow: 0 0 28px rgba(94, 230, 255, 0.5);
-  color: #06121a;
+  transform: translateY(-2px);
+}
+
+/* Contact message window */
+
+.contact-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  color-scheme: dark;
+  background: #0b1220;
+  border: 1px solid var(--border-mid);
+  border-radius: 14px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.contact-dialog[open] {
+  animation: popIn 0.2s ease both;
+}
+
+.contact-dialog::backdrop {
+  background: rgba(4, 7, 13, 0.78);
+}
+
+.contact-dialog [hidden] {
+  display: none;
+}
+
+.contact-dialog :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.contact-dialog .contact-sent:focus {
+  outline: none;
+}
+
+.contact-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px 3px 32px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.contact-dialog-close {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.contact-dialog-close:hover {
+  color: var(--text);
+}
+
+.contact-form,
+.contact-sent {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  padding: 28px 32px 30px;
+}
+
+.contact-dialog h2 {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.contact-dialog p {
+  margin: 0;
+}
+
+.contact-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.contact-field label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.contact-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.contact-field :is(input, textarea) {
+  width: 100%;
+  padding: 12px 14px;
+  background: #070c17;
+  color: var(--text);
+  border: 1px solid var(--border-mid);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 16px; /* smaller makes iOS zoom in on focus */
+  line-height: 1.5;
+}
+
+.contact-field textarea {
+  display: block;
+  resize: vertical;
+  min-height: 110px;
+}
+
+.contact-field ::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+.contact-hint {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.contact-email-add,
+.contact-email-remove {
+  min-height: 44px;
+  background: none;
+  cursor: pointer;
+}
+
+.contact-email-add {
+  align-self: flex-start;
+  padding: 0 16px;
+  border: 1px dashed var(--border-mid);
+  border-radius: 8px;
+  color: var(--cyan);
+  font-size: 12.5px;
+}
+
+.contact-email-add:hover {
+  background: rgba(94, 230, 255, 0.12);
+}
+
+.contact-email-remove {
+  margin: -10px 0;
+  padding: 0 4px;
+  border: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+#contact-check:empty {
+  display: none;
+}
+
+.contact-error {
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 126, 192, 0.5);
+  border-radius: 8px;
+  background: rgba(255, 126, 192, 0.08);
+  color: #ffc2e0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.contact-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.contact-count {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.contact-dialog .btn {
+  font-family: inherit;
+  min-height: 46px;
+  justify-content: center;
+}
+
+.contact-dialog .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.contact-sent {
+  align-items: flex-start;
+}
+
+.contact-sent-status {
+  font-size: 13px;
+  color: var(--green);
+}
+
+.contact-sent-note {
+  font-size: 17px;
+  line-height: 1.5;
+  color: #b8c8d8;
+  overflow-wrap: anywhere;
 }
 
 /* Companion */
@@ -1255,11 +1466,47 @@ a:hover {
   .btn,
   .about-links a,
   .contact-links a,
+  .contact-links button,
   .project-card-links a,
   .project-card-status {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  .contact-dialog-bar {
+    padding-left: 20px;
+  }
+
+  .contact-form,
+  .contact-sent {
+    gap: 18px;
+    padding: 20px;
+  }
+
+  .contact-dialog h2 {
+    font-size: 26px;
+  }
+
+  .contact-actions {
+    flex-wrap: wrap;
+  }
+
+  .contact-count {
+    flex-basis: 100%;
+  }
+
+  .contact-actions .btn {
+    flex: 1;
+    padding: 0 8px;
+  }
+
+  .contact-actions .btn-solid {
+    flex-grow: 2;
+  }
+
+  .contact-sent .btn {
+    align-self: stretch;
   }
 
   .os-dock-label,

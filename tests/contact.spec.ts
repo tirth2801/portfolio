@@ -1,0 +1,229 @@
+import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+
+const API = 'https://api.tirthshroff.com/contact';
+
+/** Stands in for Cloudflare: a spam check that passes, and a Worker that answers `status`. */
+async function mockCloudflare(page: Page, status = 200, body: object = { ok: true }) {
+  const received: Record<string, string>[] = [];
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `let done; window.turnstile = {
+        render: (el, o) => { done = o.callback; return 'w1'; },
+        execute: () => setTimeout(() => done('test-token')),
+        remove: () => {},
+      };`,
+    }),
+  );
+  await page.route(API, async (route) => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    received.push(route.request().postDataJSON());
+    return route.fulfill({ status, headers, json: body });
+  });
+  return received;
+}
+
+async function openForm(page: Page) {
+  await page.goto('/#contact');
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+test('sends a message without an email address', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  await expect(page.getByLabel('Your email', { exact: true })).toBeHidden();
+  await page.getByLabel('Message', { exact: true }).fill('Hello there');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+  expect(received).toEqual([{ message: 'Hello there', email: '', token: 'test-token' }]);
+
+  await page.getByRole('button', { name: 'DONE' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('');
+});
+
+test('the email field opens from its button, is checked, and is sent', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  const email = page.getByLabel('Your email', { exact: true });
+  await expect(email).toBeFocused();
+
+  await email.fill('jordan@');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('alert')).toContainText("doesn't look right");
+  expect(received).toEqual([]);
+
+  await email.fill('jordan@example.com');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByText('to jordan@example.com')).toBeVisible();
+  expect(received[0].email).toBe('jordan@example.com');
+});
+
+test('removing the email clears it', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  await page.getByLabel('Your email', { exact: true }).fill('jordan@example.com');
+  await page.getByRole('button', { name: 'Remove your email' }).click();
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+  expect(received[0].email).toBe('');
+});
+
+test('an empty message is not sent', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await openForm(page);
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('alert')).toContainText('Write a message first');
+  expect(received).toEqual([]);
+});
+
+test('a failed send keeps the message, and so does closing the window', async ({ page }) => {
+  await mockCloudflare(page, 502, { ok: false, error: 'send_failed' });
+  await openForm(page);
+  const message = page.getByLabel('Message', { exact: true });
+  await message.fill('Keep me');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('alert')).toContainText("didn't send");
+  await expect(message).toHaveValue('Keep me');
+  await expect(page.getByRole('button', { name: 'SEND MESSAGE' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(message).toHaveValue('Keep me');
+});
+
+test('a blocked spam check shows an error instead of hanging', async ({ page }) => {
+  await openForm(page); // the fixture blocks challenges.cloudflare.com
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('alert')).toContainText("didn't send");
+  await expect(page.getByRole('button', { name: 'SEND MESSAGE' })).toBeEnabled();
+});
+
+test('the window fits the screen, with buttons big enough to tap', async ({ page }) => {
+  await openForm(page);
+  await page.getByRole('button', { name: /ADD YOUR EMAIL/ }).click();
+  const overflow = await page.getByRole('dialog').evaluate((d) => d.scrollWidth - d.clientWidth);
+  expect(overflow).toBe(0);
+  const heights = await page
+    .getByRole('dialog')
+    .getByRole('button')
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight));
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+});
+
+test('cancelling during the spam check sends nothing and keeps the draft', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.turnstile = {
+        render: (el, o) => { window.passCheck = () => o.callback('late-token'); return 'w1'; },
+        execute: () => { window.checking = true; },
+        remove: () => {},
+      };`,
+    }),
+  );
+  await openForm(page);
+  const message = page.getByLabel('Message', { exact: true });
+  await message.fill('Changed my mind');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await page.waitForFunction(() => 'checking' in window);
+  await expect(message).not.toBeEditable();
+
+  await page.getByRole('button', { name: 'CANCEL' }).click();
+  await page.evaluate(() => (window as unknown as { passCheck(): void }).passCheck());
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(message).toHaveValue('Changed my mind');
+  await expect(message).toBeEditable();
+  await expect(page.getByRole('button', { name: 'SEND MESSAGE' })).toBeEnabled();
+  expect(received).toEqual([]);
+});
+
+test('the window stays open while the message is on its way', async ({ page }) => {
+  await mockCloudflare(page);
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route(API, async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('button', { name: 'CANCEL' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  finish();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+});
+
+for (const [name, script] of [
+  ['script never loads', null],
+  ['check never answers', `window.turnstile = { render: () => 'w1', execute: () => {}, remove: () => {} };`],
+] as const) {
+  test(`gives up when the spam ${name}`, async ({ page }) => {
+    await page.clock.install();
+    await page.route('https://challenges.cloudflare.com/**', (route) =>
+      script === null ? new Promise<void>(() => {}) : route.fulfill({ contentType: 'text/javascript', body: script }),
+    );
+    await openForm(page);
+    await page.getByLabel('Message', { exact: true }).fill('Hello');
+    const send = page.getByRole('button', { name: /SEND/ });
+    await send.click();
+    await expect(send).toBeDisabled();
+    await page.clock.runFor(31_000);
+    await expect(page.getByRole('alert')).toContainText("didn't send");
+    await expect(send).toBeEnabled();
+  });
+}
+
+test('sending works after a blocker first served an empty script', async ({ page }) => {
+  const received = await mockCloudflare(page);
+  await page.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }), {
+    times: 1,
+  });
+  const stub = page.waitForResponse('https://challenges.cloudflare.com/**');
+  await openForm(page);
+  await stub;
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'SEND MESSAGE' }).click({ timeout: 1000 });
+    await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  expect(received).toHaveLength(1);
+});
+
+test('leaving during a send still shows the result on return', async ({ page }) => {
+  await mockCloudflare(page);
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route(API, async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.goto('/#work');
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('button', { name: 'CANCEL' })).toBeDisabled();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const answered = page.waitForResponse((r) => r.url() === API && r.request().method() === 'POST');
+  finish();
+  await answered;
+  await expect(page.locator('#contact-message')).toHaveValue('');
+
+  await page.goForward();
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
+});

@@ -27,6 +27,13 @@ export const site = {
     resumePath: 'resume/Tirth26_fde.pdf',
   },
 
+  // Both values are public. The address messages go to is a secret on the Worker
+  // (workers/contact) and must never appear in this repo.
+  contactForm: {
+    endpoint: 'https://api.tirthshroff.com/contact',
+    turnstileSiteKey: '0x4AAAAAAHEuZ-9RY9S6sXJ2',
+  },
+
   githubReposUrl: 'https://github.com/tirth2801?tab=repositories',
   copyrightYear: 2026,
 };
