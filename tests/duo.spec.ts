@@ -9,6 +9,8 @@ const POSES = {
 };
 
 const TOUCH_TARGET = 44;
+// Fully visible, give or take rounding: WebKit reports 0.99996 for boxes at fractional positions.
+const FULLY = 0.99;
 
 for (const [pose, size] of Object.entries(POSES)) {
   test.describe(`iPhone Duo, ${pose}`, () => {
@@ -51,7 +53,7 @@ for (const [pose, size] of Object.entries(POSES)) {
     test('the Home buttons show without scrolling', async ({ page }) => {
       await page.goto('/');
       for (const button of await page.locator('.home-actions .btn').all()) {
-        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(button).toBeInViewport({ ratio: FULLY });
       }
     });
   });
@@ -64,7 +66,7 @@ test.describe('iPhone Duo, open sideways', () => {
     await page.goto('/');
     const stats = page.locator('.stat-tile');
     await expect(stats).toHaveCount(4);
-    await expect(stats.last()).toBeInViewport({ ratio: 1 });
+    await expect(stats.last()).toBeInViewport({ ratio: FULLY });
   });
 
   test('the School heading scrolls away', async ({ page }) => {
@@ -94,6 +96,6 @@ test.describe('a regular phone held sideways', () => {
   test('the email button shows without scrolling', async ({ page }) => {
     await page.goto('/#contact');
     await expectScreen(page, 'contact');
-    await expect(page.locator('#contact-open')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#contact-open')).toBeInViewport({ ratio: FULLY });
   });
 });
