@@ -796,6 +796,13 @@ a:hover {
   transition: all 0.18s ease;
 }
 
+.project-card-status {
+  padding: 8px 14px;
+  border: 1px dashed var(--border-mid);
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
 .project-card-links a:hover {
   background: rgba(94, 230, 255, 0.12);
 }
@@ -1460,7 +1467,8 @@ a:hover {
   .about-links a,
   .contact-links a,
   .contact-links button,
-  .project-card-links a {
+  .project-card-links a,
+  .project-card-status {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

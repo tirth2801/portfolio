@@ -93,6 +93,7 @@ test('a failed send keeps the message, and so does closing the window', async ({
   await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
   await expect(page.getByRole('alert')).toContainText("didn't send");
   await expect(message).toHaveValue('Keep me');
+  await expect(page.getByRole('button', { name: 'SEND MESSAGE' })).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -200,4 +201,29 @@ test('sending works after a blocker first served an empty script', async ({ page
     await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible({ timeout: 1000 });
   }).toPass();
   expect(received).toHaveLength(1);
+});
+
+test('leaving during a send still shows the result on return', async ({ page }) => {
+  await mockCloudflare(page);
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route(API, async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  await page.goto('/#work');
+  await openForm(page);
+  await page.getByLabel('Message', { exact: true }).fill('Hello');
+  await page.getByRole('button', { name: 'SEND MESSAGE' }).click();
+  await expect(page.getByRole('button', { name: 'CANCEL' })).toBeDisabled();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const answered = page.waitForResponse((r) => r.url() === API && r.request().method() === 'POST');
+  finish();
+  await answered;
+  await expect(page.locator('#contact-message')).toHaveValue('');
+
+  await page.goForward();
+  await page.getByRole('button', { name: 'EMAIL ME' }).click();
+  await expect(page.getByRole('heading', { name: 'Message sent' })).toBeVisible();
 });

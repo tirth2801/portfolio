@@ -3,7 +3,7 @@ title: Google Keep Twin
 repoUrl: https://github.com/tirth2801/google-keep-clone
 liveUrl: https://note-keeper-application.netlify.app/
 image: googleKeep.jpg
-order: 2
+order: 3
 featured: true
 stack: [React, Hooks]
 summary: Note-taking app with real-time state for adding, deleting, and persisting notes via hooks and conditional rendering.

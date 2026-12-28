@@ -186,7 +186,11 @@ form.addEventListener('submit', async (e) => {
     if (!abort.signal.aborted) showError(DEFAULT_ERROR);
   } finally {
     // A cancelled attempt may settle after a newer one has started.
-    if (checkAbort === abort) setPhase('idle');
+    if (checkAbort === abort) {
+      setPhase('idle');
+      // Disabling the button dropped its focus. Give it back after a failure.
+      if (dialog.open && !errorEl.hidden && document.activeElement !== email) sendButton.focus();
+    }
   }
 });
 
@@ -207,12 +211,19 @@ function onClosed() {
   sent.hidden = true;
 }
 
+let closeHandled = false;
 function closeDialog() {
+  closeHandled = true;
   dialog.close();
   onClosed();
 }
 
-dialog.addEventListener('close', onClosed);
+// Only Escape still needs this. After closeDialog the event can arrive late
+// enough to wipe the result of a message that finished sending in between.
+dialog.addEventListener('close', () => {
+  if (!closeHandled) onClosed();
+  closeHandled = false;
+});
 dialog.addEventListener('cancel', (e) => {
   // Escape can't take back a message that is already on its way.
   if (phase === 'posting') e.preventDefault();
@@ -231,6 +242,9 @@ emailRemove.addEventListener('click', () => {
 $('contact-open').addEventListener('click', open);
 closeButtons.forEach((el) => el.addEventListener('click', closeDialog));
 // Back can change the screen underneath the window.
-window.addEventListener('hashchange', closeDialog);
+// Skip it when already closed, or a result that arrived meanwhile would be lost.
+window.addEventListener('hashchange', () => {
+  if (dialog.open) closeDialog();
+});
 
 export {};
