@@ -153,8 +153,12 @@ function flagEmail(problem: string) {
 /** Offers a fix for a likely typo. It takes the hint's line, so nothing moves, and never blocks sending. */
 function updateSuggestion(typing = false) {
   const domain = suggestDomain(email.value.trim(), typing);
-  emailSuggest.textContent = domain && `Did you mean ${domain}?`;
-  emailSuggest.dataset.domain = domain;
+  // Tapping it blurs the field, which lands here mid-tap. Safari drops the tap
+  // if the button's text is replaced, so leave it alone unless it changed.
+  if (emailSuggest.dataset.domain !== domain) {
+    emailSuggest.textContent = domain && `Did you mean ${domain}?`;
+    emailSuggest.dataset.domain = domain;
+  }
   emailSuggest.hidden = !domain;
   emailHint.hidden = !!domain || !emailError.hidden;
   emailNote.hidden = emailHint.hidden && !domain;
