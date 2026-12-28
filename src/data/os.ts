@@ -32,7 +32,7 @@ export const companionMessages: Record<string, string> = {
   home: "Hey, I'm Tirth's avatar 👋 Poke around — I'll tag along. (Psst: try the Konami code.)",
   about: 'The real Tirth is less cartoonish, but equally cheerful.',
   skills: 'Full loadout equipped. The leadership tree is maxed out too.',
-  projects: 'The Amazon clone has real Stripe checkout. He went all in.',
+  projects: 'He built real Mumbai streets, just to drive a rickshaw on them. He went all in.',
   work: '2 billion sensor readings. I counted every one.',
   education: 'Thirty-ish courses, one of them was about disabilities studies. Renaissance man.',
   contact: 'Go on, say hi. He actually replies.',
